@@ -74,10 +74,24 @@ export default async (req) => {
   const version = modelInfo?.latest_version?.id;
   if (!version) return json(502, { error: "Model has no runnable version right now" });
 
+  // Some model versions take a list called "images" instead of one "image".
+  // Read the model's own input list and match it.
+  const input = engine.input(image, quality);
+  const props =
+    modelInfo?.latest_version?.openapi_schema?.components?.schemas?.Input?.properties || {};
+  if (!props.image && props.images) {
+    delete input.image;
+    input.images = [image];
+  }
+  // Drop any settings this version doesn't know about.
+  if (Object.keys(props).length) {
+    for (const key of Object.keys(input)) if (!props[key]) delete input[key];
+  }
+
   const predRes = await fetch("https://api.replicate.com/v1/predictions", {
     method: "POST",
     headers,
-    body: JSON.stringify({ version, input: engine.input(image, quality) }),
+    body: JSON.stringify({ version, input }),
   });
   const pred = await predRes.json();
   if (!predRes.ok) {
