@@ -28,11 +28,16 @@ You pay Replicate per model (a few cents each), with no monthly fee.
 
 ## The options
 
+- **One photo or Multi-angle**: Multi-angle takes front, back and side photos for a more
+  accurate shape, but comes out grey (no colour) for now.
+- **Remove background first**: cuts the person or object out cleanly before modelling (under 1¢).
+- **High quality**: more detail and sharper colours; slower and a bit more per model.
+
 - **Detailed**: dense mesh, best for looks.
-- **Clean**: much lighter mesh (about 10k faces), better for rigging, games and the Quest.
-  This lowers the polygon count; it isn't full quad retopology like Tripo's paid mode yet.
+- **Clean**: lighter mesh (about 25k faces, 40k on High quality), better for rigging, games and the Quest.
+  It lowers the polygon count; it isn't full quad retopology like Tripo's paid mode.
 - **Hunyuan3D**: Tencent's open model, usually the better pick for people.
-- **TRELLIS**: Microsoft's open model, quick and about 6 cents a run.
+- **TRELLIS**: Microsoft's open model, quick and about 6 cents a run. Best for props and objects.
 
 ## Good to know
 

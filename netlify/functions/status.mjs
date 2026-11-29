@@ -42,9 +42,17 @@ export default async (req) => {
   const pred = await res.json();
   if (!res.ok) return json(res.status, { error: pred?.detail || "Couldn't check the job" });
 
+  // First link in the output, whatever it is (used for the cleaned-up photo).
+  const firstUrl = (o) =>
+    typeof o === "string" ? o
+    : Array.isArray(o) ? o.map(firstUrl).find(Boolean) || null
+    : o && typeof o === "object" ? Object.values(o).map(firstUrl).find(Boolean) || null
+    : null;
+
   return json(200, {
     status: pred.status, // starting | processing | succeeded | failed | canceled
     glb: pred.status === "succeeded" ? findGlb(pred.output) : null,
+    file: pred.status === "succeeded" ? firstUrl(pred.output) : null,
     error: pred.error || null,
     seconds: pred.metrics?.predict_time ?? null,
   });

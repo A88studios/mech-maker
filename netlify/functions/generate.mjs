@@ -5,29 +5,52 @@
 //   REPLICATE_API_TOKEN  - your Replicate API token
 //   APP_PASSWORD         - a password so only you can spend your credits
 
+// quality: "detailed" (dense mesh, best looks) or "clean" (light mesh for rigging & Quest)
+// hq: true = High quality switch (slower, costs a bit more)
 const ENGINES = {
   hunyuan: {
     model: "ndreca/hunyuan3d-2.1",
-    input: (image, quality) => ({
+    input: (image, quality, hq) => ({
       image,
       remove_background: true,
       generate_texture: true,
-      steps: 50,
-      // Clean = light, low-poly mesh (better for rigging, games and the Quest)
-      // Detailed = dense mesh for looks
-      max_facenum: quality === "clean" ? 10000 : 80000,
+      steps: hq ? 50 : 30,
+      guidance_scale: 7.5,
+      max_facenum:
+        quality === "clean" ? (hq ? 40000 : 25000)
+        : hq ? 200000 : 80000,
+    }),
+  },
+  // Front/back/left/right photos -> more accurate shape (grey, no colour)
+  multiview: {
+    model: "tencent/hunyuan3d-2mv",
+    input: (images, quality, hq) => ({
+      front_image: images.front,
+      back_image: images.back,
+      left_image: images.left,
+      right_image: images.right,
+      remove_background: true,
+      randomize_seed: false,
+      steps: hq ? 50 : 30,
+      octree_resolution: hq ? 512 : 384,
+      target_face_num:
+        quality === "clean" ? (hq ? 40000 : 25000)
+        : hq ? 200000 : 80000,
+      file_type: "glb",
     }),
   },
   trellis: {
     model: "firtoz/trellis",
-    input: (image, quality) => ({
+    input: (image, quality, hq) => ({
       image,
       generate_model: true,
       generate_color: false,
       generate_normal: false,
       randomize_seed: true,
-      mesh_simplify: quality === "clean" ? 0.98 : 0.9,
-      texture_size: quality === "clean" ? 1024 : 2048,
+      ss_sampling_steps: hq ? 25 : 12,
+      slat_sampling_steps: hq ? 25 : 12,
+      mesh_simplify: quality === "clean" ? 0.97 : hq ? 0.9 : 0.95,
+      texture_size: hq ? 2048 : 1024,
     }),
   },
 };
@@ -57,9 +80,18 @@ export default async (req) => {
 
   const engine = ENGINES[body.engine] || ENGINES.hunyuan;
   const quality = body.quality === "clean" ? "clean" : "detailed";
-  const image = body.image;
-  if (typeof image !== "string" || !image.startsWith("data:image/")) {
-    return json(400, { error: "No image received" });
+  const isImage = (v) => typeof v === "string" && v.startsWith("data:image/");
+  let image;
+  if (engine === ENGINES.multiview) {
+    const given = body.images || {};
+    image = {};
+    for (const side of ["front", "back", "left", "right"]) {
+      if (isImage(given[side])) image[side] = given[side];
+    }
+    if (!image.front) return json(400, { error: "A front photo is needed" });
+  } else {
+    image = body.image;
+    if (!isImage(image)) return json(400, { error: "No image received" });
   }
 
   const headers = {
@@ -76,10 +108,11 @@ export default async (req) => {
 
   // Some model versions take a list called "images" instead of one "image".
   // Read the model's own input list and match it.
-  const input = engine.input(image, quality);
+  const input = engine.input(image, quality, body.hq === true);
   const props =
     modelInfo?.latest_version?.openapi_schema?.components?.schemas?.Input?.properties || {};
-  if (!props.image && props.images) {
+  for (const key of Object.keys(input)) if (input[key] === undefined) delete input[key];
+  if (typeof image === "string" && !props.image && props.images) {
     delete input.image;
     input.images = [image];
   }
